@@ -188,7 +188,7 @@ brkpt <-
 #' @import rlang
 #' @import dplyr
 #' @importFrom purrr map map_dbl map2_df
-#' @import broom
+#' @importFrom stats coef model.frame predict residuals
 #' @importFrom glue glue
 #' @export
 #'
@@ -286,16 +286,41 @@ bumbl <-
       abort("Model fitting failed for all colonies.")
     }
 
+    augment_glm <- function(model) {
+      pred <- stats::predict(model, se.fit = TRUE)
+      mf <- stats::model.frame(model)
+      fitted <- unname(pred$fit)
+      se_fit <- unname(pred$se.fit)
+      resid <- unname(stats::residuals(model))
+      if (inherits(model$na.action, "exclude")) {
+        excluded <- as.integer(model$na.action)
+        fitted <- fitted[-excluded]
+        se_fit <- se_fit[-excluded]
+        resid <- resid[-excluded]
+      }
+      tibble(
+        !!t := mf[[tvar]],
+        .fitted = fitted,
+        .se.fit = se_fit,
+        .resid = resid
+      )
+    }
+
+    tidy_coefs <- function(model) {
+      coefs <- stats::coef(model)
+      tibble(term = names(coefs), estimate = unname(coefs))
+    }
+
     predictdf <-
       resultdf %>%
       dplyr::select(-"tau") %>%
-      mutate(aug = purrr::map(.data$model, ~broom::augment(.x, se_fit = TRUE))) %>%
+      mutate(aug = purrr::map(.data$model, augment_glm)) %>%
       tidyr::unnest("aug") %>%
       dplyr::select(!!colonyID, !!t, ".fitted", ".se.fit", ".resid")
 
     modeldf_long <-
       resultdf %>%
-      mutate(coefs = purrr::map(.data$model, broom::tidy)) %>%
+      mutate(coefs = purrr::map(.data$model, tidy_coefs)) %>%
       tidyr::unnest("coefs") %>%
       # prepend coefs with "beta_" so colnames aren't duplicated if joined to original data.
       mutate(term = ifelse(
