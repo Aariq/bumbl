@@ -1,5 +1,7 @@
 # bumbl (development version)
 
+- Removed dependency on `broom` (#64).
+
 # bumbl 1.0.4
 
 - bumbl is now licenced under an MIT license

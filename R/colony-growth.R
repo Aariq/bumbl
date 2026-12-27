@@ -188,7 +188,7 @@ brkpt <-
 #' @import rlang
 #' @import dplyr
 #' @importFrom purrr map map_dbl map2_df
-#' @import broom
+#' @importFrom stats coef model.frame predict residuals
 #' @importFrom glue glue
 #' @export
 #'
@@ -289,13 +289,13 @@ bumbl <-
     predictdf <-
       resultdf %>%
       dplyr::select(-"tau") %>%
-      mutate(aug = purrr::map(.data$model, ~broom::augment(.x, se_fit = TRUE))) %>%
+      mutate(aug = purrr::map(.data$model, augment_glm, tvar = tvar)) %>%
       tidyr::unnest("aug") %>%
       dplyr::select(!!colonyID, !!t, ".fitted", ".se.fit", ".resid")
 
     modeldf_long <-
       resultdf %>%
-      mutate(coefs = purrr::map(.data$model, broom::tidy)) %>%
+      mutate(coefs = purrr::map(.data$model, tidy_coefs)) %>%
       tidyr::unnest("coefs") %>%
       # prepend coefs with "beta_" so colnames aren't duplicated if joined to original data.
       mutate(term = ifelse(

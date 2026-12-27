@@ -169,3 +169,27 @@ test_that("Column names aren't duplicated in output when augment = TRUE", {
   out <- bumbl(test_good, colonyID = colony, t = week, formula = mass ~ week + floral_resources, augment = TRUE)
   expect_false("floral_resources.y" %in% colnames(out))
 })
+
+test_that("bumbl works with negbin and augment = TRUE without broom", {
+  expect_false("broom" %in% names(getNamespaceImports("bumbl")))
+
+  test_good_count <-
+    test_df %>%
+    dplyr::filter(colony == 1) %>%
+    dplyr::mutate(count = (as.integer(mass) - min(as.integer(mass))) + 10)
+
+  expect_silent({
+    out <- bumbl(
+      test_good_count,
+      colonyID = colony,
+      t = week,
+      formula = count ~ week,
+      family = "negbin",
+      augment = TRUE
+    )
+  })
+  expect_true(all(c(".fitted", ".se.fit", ".resid") %in% colnames(out)))
+  expect_false(anyNA(out$.fitted))
+  expect_false(anyNA(out$.se.fit))
+  expect_false(anyNA(out$.resid))
+})
