@@ -286,35 +286,10 @@ bumbl <-
       abort("Model fitting failed for all colonies.")
     }
 
-    augment_glm <- function(model) {
-      pred <- stats::predict(model, se.fit = TRUE)
-      mf <- stats::model.frame(model)
-      fitted <- unname(pred$fit)
-      se_fit <- unname(pred$se.fit)
-      resid <- unname(stats::residuals(model))
-      if (inherits(model$na.action, "exclude")) {
-        excluded <- as.integer(model$na.action)
-        fitted <- fitted[-excluded]
-        se_fit <- se_fit[-excluded]
-        resid <- resid[-excluded]
-      }
-      tibble(
-        !!t := mf[[tvar]],
-        .fitted = fitted,
-        .se.fit = se_fit,
-        .resid = resid
-      )
-    }
-
-    tidy_coefs <- function(model) {
-      coefs <- stats::coef(model)
-      tibble(term = names(coefs), estimate = unname(coefs))
-    }
-
     predictdf <-
       resultdf %>%
       dplyr::select(-"tau") %>%
-      mutate(aug = purrr::map(.data$model, augment_glm)) %>%
+      mutate(aug = purrr::map(.data$model, augment_glm, tvar = tvar)) %>%
       tidyr::unnest("aug") %>%
       dplyr::select(!!colonyID, !!t, ".fitted", ".se.fit", ".resid")
 
